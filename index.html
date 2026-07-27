@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Minesweeper Mobile Ultra</title>
+    <style>
+        /* ================= CSS VARIABLES & THEMES ================= */
+        :root {
+            --bg-main: #0a0a0f;
+            --text-main: #ffffff;
+            --primary: #7c4dff;
+            --primary-hover: #651fff;
+            --surface-bg: rgba(20, 20, 28, 0.95);
+            --cell-size: 36px;
+            --cell-bg: rgba(255, 255, 255, 0.06);
+            --cell-border: rgba(255, 255, 255, 0.12);
+            --cell-revealed: rgba(255, 255, 255, 0.18);
+            --danger: #ff5252;
+            --font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            
+            --radius-menu: 24px;
+            --radius-btn: 14px;
+            --radius-cell: 8px;
+        }
+
+        /* Theme: Bosnia */
+        body.theme-bosnia {
+            --bg-main: #00186b;
+            --primary: #FECB00;
+            --primary-hover: #ffd733;
+            --surface-bg: rgba(0, 20, 90, 0.95);
+            --cell-bg: rgba(255, 255, 255, 0.12);
+            --cell-border: rgba(254, 203, 0, 0.4);
+            --cell-revealed: #ffffff;
+            --radius-cell: 6px;
+        }
+        body.theme-bosnia .cell.revealed { color: #00186b; font-weight: bold; }
+
+        /* Theme: Neon */
+        body.theme-neon {
+            --bg-main: #030305;
+            --text-main: #0affff;
+            --primary: #ff00ff;
+            --primary-hover: #e000e0;
+            --surface-bg: rgba(12, 12, 18, 0.95);
+            --cell-bg: #000000;
+            --cell-border: #0affff;
+            --cell-revealed: #082226;
+        }
+
+        /* Theme: Windows 98 */
+        body.theme-win98 {
+            --bg-main: #008080;
+            --text-main: #000000;
+            --primary: #c0c0c0;
+            --surface-bg: #c0c0c0;
+            --cell-bg: #c0c0c0;
+            --cell-border: transparent;
+            --cell-revealed: #c0c0c0;
+            --font-family: 'Courier New', Courier, monospace;
+            --radius-menu: 0px;
+            --radius-btn: 0px;
+            --radius-cell: 0px;
+        }
+        body.theme-win98 .menu-box { box-shadow: inset 2px 2px #fff, inset -2px -2px #0a0a0a; border: 2px solid #dfdfdf; background: #c0c0c0; }
+        body.theme-win98 .cell { box-shadow: inset 2px 2px #fff, inset -2px -2px #808080; }
+        body.theme-win98 .cell.revealed { box-shadow: inset 1px 1px #808080; border: 1px solid #808080; }
+        body.theme-win98 .btn, body.theme-win98 .custom-opt { box-shadow: inset 2px 2px #fff, inset -2px -2px #0a0a0a; background: #c0c0c0; color: black; border:none; }
+        body.theme-win98 .custom-opt.active { box-shadow: inset 2px 2px #0a0a0a, inset -2px -2px #fff; background: #e0e0e0; }
+
+        /* ================= BASE STYLES (NO BLUR = NO LAG) ================= */
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { 
+            background: var(--bg-main); color: var(--text-main); font-family: var(--font-family);
+            overflow: hidden; touch-action: none; display: flex; justify-content: center; align-items: center; height: 100vh;
+        }
+
+        .hidden { opacity: 0; pointer-events: none; transform: scale(0.96); transition: opacity 0.2s, transform 0.2s; position: absolute; z-index: -1; }
+        
+        .screen { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; 
+            z-index: 10; transition: opacity 0.2s, transform 0.2s;
+            background: rgba(0, 0, 0, 0.6);
+        }
+        
+        .menu-box { 
+            background: var(--surface-bg); 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1.8rem; border-radius: var(--radius-menu); 
+            width: 90%; max-width: 400px; 
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6); 
+            text-align: center; max-height: 90vh; overflow-y: auto;
+        }
+        .menu-box::-webkit-scrollbar { display: none; }
+        
+        h1 { margin-bottom: 1.2rem; font-size: 2rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+        h2 { margin-bottom: 1.2rem; font-size: 1.4rem; }
+
+        .btn {
+            background: var(--primary); color: #fff; border: none; padding: 14px 18px; margin: 6px 0; width: 100%;
+            border-radius: var(--radius-btn); font-size: 1rem; font-weight: 700; cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn.secondary { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); }
+
+        .setting-group { margin-bottom: 16px; text-align: left; }
+        .setting-group label { display: block; margin-bottom: 6px; font-size: 0.9rem; font-weight: 600; opacity: 0.85; }
+        
+        .custom-selector { display: flex; flex-wrap: wrap; gap: 6px; }
+        .custom-opt {
+            flex: 1; min-width: 28%; text-align: center; padding: 10px 6px;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: var(--radius-btn); font-size: 0.85rem; cursor: pointer;
+            color: var(--text-main); font-weight: 600;
+        }
+        .custom-opt.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        
+        input[type="number"], input[type="range"] { 
+            width: 100%; padding: 10px; border-radius: var(--radius-btn); 
+            border: 1px solid rgba(255,255,255,0.15); background: rgba(0,0,0,0.4); color: var(--text-main); font-size: 1rem;
+        }
+
+        .row { display: flex; gap: 10px; }
+        .row > div { flex: 1; }
+
+        /* ================= GAME UI ================= */
+        #game-screen { background: var(--bg-main); z-index: 5; opacity: 1; transform: none; pointer-events: auto; }
+        #game-screen.hidden { display: none !important; }
+        
+        #top-bar {
+            position: absolute; top: 0; left: 0; width: 100%; padding: 12px 18px;
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--surface-bg); z-index: 20; border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .hud-item { font-size: 1.1rem; font-weight: 800; background: rgba(0,0,0,0.3); padding: 6px 12px; border-radius: var(--radius-btn); }
+        
+        #board-wrapper {
+            flex: 1; width: 100%; height: 100%; overflow: hidden; position: relative;
+            display: flex; justify-content: center; align-items: center; touch-action: none;
+        }
+        
+        #board {
+            display: grid; border-radius: var(--radius-cell); padding: 2px;
+            background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08);
+            will-change: transform; transform-origin: center center;
+        }
+
+        /* Убрали универсальные transition с клеток для убирания лагов */
+        .cell {
+            width: var(--cell-size); height: var(--cell-size); background: var(--cell-bg);
+            border: 1px solid var(--cell-border); border-radius: var(--radius-cell);
+            display: flex; justify-content: center; align-items: center;
+            font-size: 18px; font-weight: 800; cursor: pointer; position: relative;
+        }
+        
+        .cell.revealed { background: var(--cell-revealed); border-color: rgba(255,255,255,0.05); }
+        .cell.mine { background: var(--danger); border: none; }
+        .cell.flag::after { content: '🚩'; font-size: 16px; }
+
+        /* ИЗОЛИРОВАННЫЕ АНИМАЦИИ (РАБОТАЮТ ТОЛЬКО ЕСЛИ ВКЛЮЧЕНЫ) */
+        body.animations-on .cell.anim-squish { animation: squish 0.18s ease-out forwards; }
+        body.animations-on .cell.anim-cascade { animation: cascadeIn 0.25s ease-out forwards; opacity: 0; }
+
+        @keyframes squish {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.82); background: var(--primary); }
+            100% { transform: scale(1); }
+        }
+        @keyframes cascadeIn {
+            from { opacity: 0; transform: scale(0.6); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .color-1 { color: #4facf7; } .color-2 { color: #5fdb63; } 
+        .color-3 { color: #ff6b6b; } .color-4 { color: #a255ff; } 
+        .color-5 { color: #ff9f43; } .color-6 { color: #00d2d3; }
+        .color-7 { color: #c8d6e5; } .color-8 { color: #8395a7; }
+    </style>
+</head>
+<body class="theme-neon animations-on">
+
+    <!-- AUDIO -->
+    <audio id="bgm" loop preload="auto">
+        <source src="bosnia.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- MAIN MENU -->
+    <div id="main-menu" class="screen">
+        <div class="menu-box">
+            <h1>Minesweeper</h1>
+            <button class="btn" onclick="ui.showSetup()">Новая игра</button>
+            <button class="btn" id="btn-continue" onclick="game.loadLocal()" style="display:none;">Продолжить</button>
+            <button class="btn secondary" onclick="ui.showSettings()">Настройки</button>
+            <button class="btn secondary" onclick="ui.exitGame()">Выйти</button>
+        </div>
+    </div>
+
+    <!-- SETTINGS MENU -->
+    <div id="settings-menu" class="screen hidden">
+        <div class="menu-box">
+            <h2>Настройки</h2>
+            
+            <div class="setting-group">
+                <label>Тема оформления</label>
+                <div class="custom-selector" data-key="theme">
+                    <div class="custom-opt" data-val="neon">Neon</div>
+                    <div class="custom-opt" data-val="bosnia">Bosnia</div>
+                    <div class="custom-opt" data-val="win98">Win 98</div>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label>Ограничитель FPS</label>
+                <div class="custom-selector" data-key="fps">
+                    <div class="custom-opt" data-val="30">30</div>
+                    <div class="custom-opt" data-val="60">60</div>
+                    <div class="custom-opt" data-val="90">90</div>
+                    <div class="custom-opt" data-val="120">120</div>
+                    <div class="custom-opt" data-val="0">Max</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="setting-group">
+                    <label>Анимации</label>
+                    <div class="custom-selector" data-key="anim">
+                        <div class="custom-opt" data-val="true">Вкл</div>
+                        <div class="custom-opt" data-val="false">Выкл</div>
+                    </div>
+                </div>
+                <div class="setting-group">
+                    <label>Вибрация</label>
+                    <div class="custom-selector" data-key="haptic">
+                        <div class="custom-opt" data-val="true">Вкл</div>
+                        <div class="custom-opt" data-val="false">Выкл</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label>Первый клик</label>
+                <div class="custom-selector" data-key="firstClick">
+                    <div class="custom-opt" data-val="safe">Пустота</div>
+                    <div class="custom-opt" data-val="single">Одна клетка</div>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label>Громкость музыки</label>
+                <input type="range" id="set-volume" min="0" max="1" step="0.1" value="0.5" oninput="settings.updateTempVolume()">
+            </div>
+
+            <button class="btn" onclick="settings.saveAndApply()">Сохранить и выйти</button>
+            <button class="btn secondary" onclick="ui.cancelSettings()">Отмена</button>
+        </div>
+    </div>
+
+    <!-- SETUP GAME -->
+    <div id="setup-menu" class="screen hidden">
+        <div class="menu-box">
+            <h2>Настройка поля</h2>
+            <div class="row">
+                <div class="setting-group">
+                    <label>Ширина</label>
+                    <input type="number" id="setup-w" value="10" min="5" max="50">
+                </div>
+                <div class="setting-group">
+                    <label>Высота</label>
+                    <input type="number" id="setup-h" value="15" min="5" max="50">
+                </div>
+            </div>
+            <div class="setting-group">
+                <label>Количество мин</label>
+                <input type="number" id="setup-m" value="20" min="1">
+            </div>
+            <div class="setting-group">
+                <label>Таймер</label>
+                <div class="custom-selector" data-setup="timer">
+                    <div class="custom-opt active" data-val="1">Включен</div>
+                    <div class="custom-opt" data-val="0">Выключен</div>
+                </div>
+            </div>
+            <button class="btn" onclick="game.startNew()">Играть!</button>
+            <button class="btn secondary" onclick="ui.showMain()">Назад</button>
+        </div>
+    </div>
+
+    <!-- GAME UI -->
+    <div id="game-screen" class="hidden">
+        <div id="top-bar">
+            <div class="hud-item" id="hud-mines">💣 000</div>
+            <button class="btn" style="width: auto; padding: 6px 14px; margin:0;" onclick="ui.pauseGame()">⏸ Пауза</button>
+            <div class="hud-item" id="hud-time">⏱ 000</div>
+        </div>
+        <div id="board-wrapper">
+            <div id="board"></div>
+        </div>
+    </div>
+
+    <!-- PAUSE / GAMEOVER MENU -->
+    <div id="pause-menu" class="screen hidden">
+        <div class="menu-box">
+            <h1 id="pause-title" style="font-size:1.8rem;">Пауза</h1>
+            <p id="pause-stats" style="margin-bottom:16px; opacity: 0.8;"></p>
+            <button class="btn" id="btn-resume" onclick="ui.resumeGame()">Продолжить</button>
+            <button class="btn secondary" onclick="game.startNew()">Рестарт</button>
+            <button class="btn secondary" onclick="ui.showSettings()">Настройки</button>
+            <button class="btn secondary" onclick="ui.showMain()">Главное меню</button>
+        </div>
+    </div>
+
+    <script>
+        /* ================= STATE & CONFIG ================= */
+        const Config = { theme: 'neon', fps: 60, anim: true, firstClick: 'safe', haptic: true, volume: 0.5 };
+        let TempConfig = {};
+
+        const State = {
+            grid: [], width: 10, height: 15, mines: 20, flags: 0,
+            status: 'menu', timeElapsed: 0, startTime: 0, isFirstClick: true, timerEnabled: true
+        };
+
+        const DOM = {
+            mainMenu: document.getElementById('main-menu'), settingsMenu: document.getElementById('settings-menu'),
+            setupMenu: document.getElementById('setup-menu'), gameScreen: document.getElementById('game-screen'),
+            pauseMenu: document.getElementById('pause-menu'), board: document.getElementById('board'),
+            boardWrapper: document.getElementById('board-wrapper'), hudMines: document.getElementById('hud-mines'),
+            hudTime: document.getElementById('hud-time'), bgm: document.getElementById('bgm'),
+            btnContinue: document.getElementById('btn-continue')
+        };
+
+        const vibrate = (ms) => { if (Config.haptic && navigator.vibrate) navigator.vibrate(ms); };
+
+        /* ================= UI CONTROLLER ================= */
+        const ui = {
+            hideAll() { document.querySelectorAll('.screen, #game-screen').forEach(el => el.classList.add('hidden')); },
+            showMain() { 
+                this.hideAll(); DOM.mainMenu.classList.remove('hidden'); State.status = 'menu'; 
+                DOM.btnContinue.style.display = localStorage.getItem('ms_savegame') ? 'block' : 'none';
+            },
+            showSettings() { 
+                this.hideAll(); DOM.settingsMenu.classList.remove('hidden'); 
+                settings.openMenu();
+            },
+            cancelSettings() {
+                if (State.status === 'paused') { this.hideAll(); DOM.pauseMenu.classList.remove('hidden'); }
+                else ui.showMain();
+            },
+            showSetup() { this.hideAll(); DOM.setupMenu.classList.remove('hidden'); },
+            pauseGame() {
+                if (State.status !== 'playing') return;
+                State.status = 'paused'; this.hideAll(); DOM.pauseMenu.classList.remove('hidden');
+                document.getElementById('pause-title').innerText = "Пауза";
+                document.getElementById('pause-stats').innerText = `Время: ${State.timeElapsed} сек`;
+                document.getElementById('btn-resume').style.display = 'block';
+                game.saveLocal();
+            },
+            resumeGame() {
+                if (State.status !== 'paused') return;
+                State.status = 'playing'; State.startTime = performance.now() - (State.timeElapsed * 1000);
+                this.hideAll(); DOM.gameScreen.classList.remove('hidden');
+            },
+            showGameOver(win) {
+                State.status = win ? 'won' : 'lost';
+                setTimeout(() => {
+                    this.hideAll(); DOM.pauseMenu.classList.remove('hidden');
+                    document.getElementById('pause-title').innerText = win ? "Победа! 🎉" : "Поражение! 💥";
+                    document.getElementById('pause-stats').innerText = `Время: ${State.timeElapsed} сек`;
+                    document.getElementById('btn-resume').style.display = 'none';
+                    localStorage.removeItem('ms_savegame');
+                }, 1000);
+            },
+            exitGame() { if (confirm("Выйти из игры?")) { window.close(); this.showMain(); } },
+            updateHUD() {
+                DOM.hudMines.innerText = `💣 ${String(Math.max(0, State.mines - State.flags)).padStart(3, '0')}`;
+                DOM.hudTime.innerText = State.timerEnabled ? `⏱ ${String(State.timeElapsed).padStart(3, '0')}` : `⏱ ---`;
+            },
+            initCustomSelectors() {
+                document.querySelectorAll('.custom-selector').forEach(group => {
+                    group.addEventListener('click', (e) => {
+                        const opt = e.target.closest('.custom-opt');
+                        if (!opt) return;
+                        
+                        group.querySelectorAll('.custom-opt').forEach(o => o.classList.remove('active'));
+                        opt.classList.add('active');
+                        
+                        let key = group.dataset.key;
+                        let rawVal = opt.dataset.val;
+                        
+                        if (key) {
+                            // Исправленное парсинг значений (boolean / numbers)
+                            let parsedVal = rawVal;
+                            if (rawVal === 'true') parsedVal = true;
+                            else if (rawVal === 'false') parsedVal = false;
+                            else if (!isNaN(rawVal) && key !== 'theme') parsedVal = Number(rawVal);
+                            
+                            TempConfig[key] = parsedVal;
+                        }
+                    });
+                });
+            }
+        };
+
+        /* ================= SETTINGS MANAGER ================= */
+        const settings = {
+            load() {
+                const saved = localStorage.getItem('ms_settings');
+                if (saved) Object.assign(Config, JSON.parse(saved));
+                this.applyTheme(Config);
+                Engine.setFPS(Config.fps);
+            },
+            openMenu() {
+                Object.assign(TempConfig, Config);
+                document.querySelectorAll('.custom-selector[data-key]').forEach(group => {
+                    let key = group.dataset.key;
+                    let valStr = String(TempConfig[key]);
+                    group.querySelectorAll('.custom-opt').forEach(opt => {
+                        opt.classList.toggle('active', opt.dataset.val === valStr);
+                    });
+                });
+                document.getElementById('set-volume').value = TempConfig.volume;
+            },
+            updateTempVolume() { TempConfig.volume = parseFloat(document.getElementById('set-volume').value); DOM.bgm.volume = TempConfig.volume; },
+            saveAndApply() {
+                Object.assign(Config, TempConfig);
+                localStorage.setItem('ms_settings', JSON.stringify(Config));
+                this.applyTheme(Config);
+                Engine.setFPS(Config.fps);
+                
+                if (State.status === 'paused') { this.hideAll(); DOM.pauseMenu.classList.remove('hidden'); }
+                else ui.showMain();
+            },
+            applyTheme(cfg) {
+                document.body.className = `theme-${cfg.theme}`;
+                if (cfg.anim) document.body.classList.add('animations-on');
+                else document.body.classList.remove('animations-on');
+
+                DOM.bgm.volume = cfg.volume;
+                if (cfg.theme === 'bosnia') {
+                    DOM.bgm.play().catch(() => {});
+                } else { DOM.bgm.pause(); }
+            }
+        };
+
+        /* ================= CORE GAME LOGIC ================= */
+        const game = {
+            startNew() {
+                State.width = parseInt(document.getElementById('setup-w').value);
+                State.height = parseInt(document.getElementById('setup-h').value);
+                State.mines = parseInt(document.getElementById('setup-m').value);
+                
+                let timerOpt = document.querySelector('.custom-selector[data-setup="timer"] .active');
+                State.timerEnabled = timerOpt ? timerOpt.dataset.val === "1" : true;
+                
+                if (State.mines >= State.width * State.height) State.mines = State.width * State.height - 1;
+                
+                State.grid = []; State.flags = 0; State.timeElapsed = 0;
+                State.isFirstClick = true; State.status = 'playing';
+                
+                this.renderBoard();
+                
+                ui.hideAll(); DOM.gameScreen.classList.remove('hidden');
+                ui.updateHUD(); PanZoom.reset();
+            },
+
+            renderBoard() {
+                DOM.board.style.gridTemplateColumns = `repeat(${State.width}, var(--cell-size))`;
+                DOM.board.innerHTML = '';
+                
+                const fragment = document.createDocumentFragment();
+                for (let y = 0; y < State.height; y++) {
+                    State.grid[y] = [];
+                    for (let x = 0; x < State.width; x++) {
+                        State.grid[y][x] = { mine: false, revealed: false, flagged: false, adj: 0, el: null };
+                        
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.x = x; cell.dataset.y = y;
+                        
+                        // Вешаем анимацию только если включена в Config
+                        if (Config.anim) {
+                            cell.classList.add('anim-cascade');
+                            cell.style.animationDelay = `${(x + y) * 10}ms`;
+                        }
+
+                        fragment.appendChild(cell);
+                        State.grid[y][x].el = cell;
+                    }
+                }
+                DOM.board.appendChild(fragment);
+            },
+
+            placeMines(safeX, safeY) {
+                let placed = 0; const safeZone = [];
+                if (Config.firstClick === 'safe') {
+                    for(let dy=-1; dy<=1; dy++) {
+                        for(let dx=-1; dx<=1; dx++) safeZone.push(`${safeX+dx},${safeY+dy}`);
+                    }
+                } else safeZone.push(`${safeX},${safeY}`);
+
+                while (placed < State.mines) {
+                    let x = Math.floor(Math.random() * State.width), y = Math.floor(Math.random() * State.height);
+                    if (!State.grid[y][x].mine && !safeZone.includes(`${x},${y}`)) {
+                        State.grid[y][x].mine = true; placed++;
+                    }
+                }
+
+                for (let y = 0; y < State.height; y++) {
+                    for (let x = 0; x < State.width; x++) {
+                        if (!State.grid[y][x].mine) {
+                            let count = 0;
+                            this.getNeighbors(x,y).forEach(n => { if(n.mine) count++; });
+                            State.grid[y][x].adj = count;
+                        }
+                    }
+                }
+            },
+
+            getNeighbors(x, y) {
+                const n = [];
+                for(let dy=-1; dy<=1; dy++) {
+                    for(let dx=-1; dx<=1; dx++) {
+                        if(dx===0 && dy===0) continue;
+                        let nx = x+dx, ny = y+dy;
+                        if(nx>=0 && nx<State.width && ny>=0 && ny<State.height) n.push(State.grid[ny][nx]);
+                    }
+                }
+                return n;
+            },
+
+            reveal(x, y) {
+                if (State.status !== 'playing') return;
+                let cell = State.grid[y][x];
+                if (cell.revealed || cell.flagged) return;
+
+                if (State.isFirstClick) {
+                    this.placeMines(x, y); State.isFirstClick = false; State.startTime = performance.now();
+                }
+
+                cell.revealed = true; cell.el.classList.add('revealed');
+                
+                if (Config.anim) {
+                    cell.el.classList.remove('anim-cascade');
+                    void cell.el.offsetWidth; 
+                    cell.el.classList.add('anim-squish');
+                }
+
+                if (cell.mine) {
+                    cell.el.classList.add('mine'); cell.el.innerText = '💣';
+                    vibrate(300); this.explode(); return;
+                }
+
+                if (cell.adj > 0) {
+                    cell.el.innerText = cell.adj; cell.el.classList.add(`color-${cell.adj}`);
+                } else {
+                    this.getNeighbors(x, y).forEach(n => {
+                        this.reveal(parseInt(n.el.dataset.x), parseInt(n.el.dataset.y));
+                    });
+                }
+                this.checkWin();
+            },
+
+            toggleFlag(x, y) {
+                if (State.status !== 'playing' || State.isFirstClick) return;
+                let cell = State.grid[y][x];
+                if (cell.revealed) return;
+
+                cell.flagged = !cell.flagged;
+                if (cell.flagged) {
+                    cell.el.classList.add('flag'); State.flags++; vibrate(50);
+                } else {
+                    cell.el.classList.remove('flag'); State.flags--; vibrate(25);
+                }
+                ui.updateHUD();
+            },
+
+            chord(x, y) {
+                if (State.status !== 'playing') return;
+                let cell = State.grid[y][x];
+                if (!cell.revealed || cell.adj === 0) return;
+
+                let flagsAround = 0; let neighbors = this.getNeighbors(x, y);
+                neighbors.forEach(n => { if (n.flagged) flagsAround++; });
+
+                if (flagsAround === cell.adj) {
+                    neighbors.forEach(n => {
+                        if (!n.revealed && !n.flagged) this.reveal(parseInt(n.el.dataset.x), parseInt(n.el.dataset.y));
+                    });
+                    vibrate(35);
+                }
+            },
+
+            explode() {
+                State.status = 'lost';
+                for (let y = 0; y < State.height; y++) {
+                    for (let x = 0; x < State.width; x++) {
+                        let c = State.grid[y][x];
+                        if (c.mine && !c.flagged) {
+                            c.el.classList.add('revealed', 'mine'); c.el.innerText = '💣';
+                        } else if (!c.mine && c.flagged) {
+                            c.el.classList.add('revealed'); c.el.innerText = '❌';
+                        }
+                    }
+                }
+                ui.showGameOver(false);
+            },
+
+            checkWin() {
+                let unrevealed = 0;
+                for (let y = 0; y < State.height; y++) {
+                    for (let x = 0; x < State.width; x++) if (!State.grid[y][x].revealed) unrevealed++;
+                }
+                if (unrevealed === State.mines) ui.showGameOver(true);
+            },
+
+            saveLocal() {
+                if(State.isFirstClick || State.status === 'lost' || State.status === 'won') return;
+                const save = {
+                    w: State.width, h: State.height, m: State.mines, f: State.flags, t: State.timeElapsed,
+                    tmr: State.timerEnabled,
+                    grid: State.grid.map(row => row.map(c => ({ m: c.mine, r: c.revealed, f: c.flagged, a: c.adj })))
+                };
+                localStorage.setItem('ms_savegame', JSON.stringify(save));
+            },
+
+            loadLocal() {
+                const saveStr = localStorage.getItem('ms_savegame');
+                if (!saveStr) return false;
+                try {
+                    const s = JSON.parse(saveStr);
+                    State.width = s.w; State.height = s.h; State.mines = s.m; State.flags = s.f; State.timeElapsed = s.t;
+                    State.timerEnabled = s.tmr; State.isFirstClick = false; State.status = 'playing'; 
+                    
+                    DOM.board.style.gridTemplateColumns = `repeat(${State.width}, var(--cell-size))`;
+                    DOM.board.innerHTML = ''; State.grid = [];
+                    const fragment = document.createDocumentFragment();
+
+                    for (let y = 0; y < State.height; y++) {
+                        State.grid[y] = [];
+                        for (let x = 0; x < State.width; x++) {
+                            let cd = s.grid[y][x];
+                            let cell = { mine: cd.m, revealed: cd.r, flagged: cd.f, adj: cd.a, el: null };
+                            State.grid[y][x] = cell;
+                            
+                            const el = document.createElement('div');
+                            el.className = 'cell'; el.dataset.x = x; el.dataset.y = y;
+                            
+                            if (cell.revealed) {
+                                el.classList.add('revealed');
+                                if (cell.mine) { el.classList.add('mine'); el.innerText = '💣'; }
+                                else if (cell.adj > 0) { el.innerText = cell.adj; el.classList.add(`color-${cell.adj}`); }
+                            } else if (cell.flagged) el.classList.add('flag');
+
+                            fragment.appendChild(el); cell.el = el;
+                        }
+                    }
+                    DOM.board.appendChild(fragment);
+                    State.startTime = performance.now() - (State.timeElapsed * 1000);
+                    ui.hideAll(); DOM.gameScreen.classList.remove('hidden');
+                    ui.updateHUD(); PanZoom.reset();
+                    return true;
+                } catch(e) { return false; }
+            }
+        };
+
+        /* ================= INPUT HANDLER ================= */
+        const handleInput = {
+            timer: null, targetCell: null,
+            initDelegation() {
+                DOM.board.addEventListener('pointerdown', this.pointerDown.bind(this));
+                DOM.board.addEventListener('pointerup', this.pointerUp.bind(this));
+                DOM.board.addEventListener('pointercancel', this.cancelTimer.bind(this));
+                DOM.board.addEventListener('contextmenu', e => { e.preventDefault(); this.cancelTimer(); });
+            },
+            cancelTimer() { if (this.timer) { clearTimeout(this.timer); this.timer = null; this.targetCell = null; } },
+            pointerDown(e) {
+                if(e.button === 2) return;
+                const cell = e.target.closest('.cell');
+                if(!cell) return;
+                
+                this.targetCell = cell;
+                PanZoom.isDragging = false;
+                
+                let x = parseInt(cell.dataset.x); let y = parseInt(cell.dataset.y);
+                
+                this.timer = setTimeout(() => {
+                    if (!PanZoom.isDragging && this.targetCell === cell) {
+                        game.toggleFlag(x, y); this.timer = null;
+                    }
+                }, 320);
+            },
+            pointerUp(e) {
+                const cell = e.target.closest('.cell');
+                if (this.timer) this.cancelTimer();
+                
+                if (cell && !PanZoom.isDragging) {
+                    let x = parseInt(cell.dataset.x); let y = parseInt(cell.dataset.y);
+                    if (e.button === 2) game.toggleFlag(x, y);
+                    else if (State.grid[y][x].revealed) game.chord(x, y);
+                    else game.reveal(x, y);
+                }
+            }
+        };
+
+        /* ================= PAN & ZOOM MANAGER (3D ACCELERATED) ================= */
+        const PanZoom = {
+            scale: 1, x: 0, y: 0, startX: 0, startY: 0, isDragging: false, isPinching: false, initDist: 0, initScale: 1,
+            init() {
+                DOM.boardWrapper.addEventListener('pointerdown', this.onDown.bind(this));
+                window.addEventListener('pointermove', this.onMove.bind(this), {passive: false});
+                DOM.boardWrapper.addEventListener('wheel', this.onWheel.bind(this), {passive: false});
+                DOM.boardWrapper.addEventListener('touchstart', this.onTouchStart.bind(this), {passive: false});
+                DOM.boardWrapper.addEventListener('touchmove', this.onTouchMove.bind(this), {passive: false});
+                DOM.boardWrapper.addEventListener('touchend', this.onTouchEnd.bind(this));
+            },
+            reset() { this.scale = 1; this.x = 0; this.y = 0; this.updateTransform(); },
+            updateTransform() { 
+                // Аппаратное ускорение translate3d убирает лаги свайпов
+                DOM.board.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) scale(${this.scale})`; 
+            },
+            onDown(e) { this.startX = e.clientX - this.x; this.startY = e.clientY - this.y; },
+            onMove(e) {
+                if (e.buttons === 1 || e.buttons === 4) {
+                    if (Math.abs(e.clientX - this.startX - this.x) > 5 || Math.abs(e.clientY - this.startY - this.y) > 5) {
+                        this.isDragging = true; handleInput.cancelTimer();
+                    }
+                    this.x = e.clientX - this.startX; this.y = e.clientY - this.startY; this.updateTransform();
+                }
+            },
+            onWheel(e) {
+                e.preventDefault();
+                const newScale = Math.min(Math.max(0.5, this.scale + (e.deltaY * -0.001)), 3);
+                this.scale = newScale; this.updateTransform();
+            },
+            onTouchStart(e) {
+                if (e.touches.length === 2) {
+                    this.isPinching = true; this.isDragging = true; handleInput.cancelTimer();
+                    this.initDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    this.initScale = this.scale;
+                }
+            },
+            onTouchMove(e) {
+                if (e.touches.length === 2 && this.isPinching) {
+                    e.preventDefault();
+                    const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+                    this.scale = Math.min(Math.max(0.5, this.initScale * (dist / this.initDist)), 3);
+                    this.updateTransform();
+                }
+            },
+            onTouchEnd(e) { if (e.touches.length < 2) this.isPinching = false; }
+        };
+
+        /* ================= GAME ENGINE ================= */
+        const Engine = {
+            lastFrameTime: 0, fpsInterval: 1000 / 60, reqId: null,
+            setFPS(fps) { this.fpsInterval = fps === 0 ? 0 : 1000 / fps; },
+            loop(timestamp) {
+                Engine.reqId = requestAnimationFrame(Engine.loop);
+                if (Engine.fpsInterval > 0) {
+                    let elapsed = timestamp - Engine.lastFrameTime;
+                    if (elapsed < Engine.fpsInterval) return;
+                    Engine.lastFrameTime = timestamp - (elapsed % Engine.fpsInterval);
+                } else Engine.lastFrameTime = timestamp;
+
+                if (State.status === 'playing' && State.timerEnabled && !State.isFirstClick) {
+                    let newTime = Math.floor((performance.now() - State.startTime) / 1000);
+                    if (newTime !== State.timeElapsed) { State.timeElapsed = Math.min(newTime, 999); ui.updateHUD(); }
+                }
+            },
+            init() {
+                PanZoom.init();
+                handleInput.initDelegation();
+                ui.initCustomSelectors();
+                settings.load();
+                ui.showMain();
+                this.reqId = requestAnimationFrame(this.loop);
+            }
+        };
+
+        window.addEventListener('beforeunload', () => game.saveLocal());
+        document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') game.saveLocal(); });
+
+        window.onload = () => Engine.init();
+
+    </script>
+</body>
+</html>
